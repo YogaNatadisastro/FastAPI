@@ -10,7 +10,6 @@ from database.models.users import User
 
 router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-
 auth_service = AuthService()
 
 #Register

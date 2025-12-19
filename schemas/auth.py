@@ -16,7 +16,7 @@ class UserCreate(BaseModel):
     username: str
     email: EmailStr
     password: str
-    role_id: int
+    admin_code: Optional[str] = None
 
 class UserLogin(BaseModel):
     email: EmailStr

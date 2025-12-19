@@ -9,6 +9,7 @@ class Helper:
 
     results = FormBAIService()
 
+
     def _build_result_response(self, db: Session, form: Form):
         result = db.query(Result).filter(
             Result.form_id == form.id

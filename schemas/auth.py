@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 
+
 class RoleSchema(BaseModel):
     id: int
     role_name: str
@@ -19,13 +20,18 @@ class UserCreate(BaseModel):
     admin_code: Optional[str] = None
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    username: str
     password: str
 
 class UserOut(BaseModel):
     id: int
     username: str
     email: EmailStr
+    role: RoleSchema
+
+class UserInfo(BaseModel):
+    user: UserOut
+    token: Token
     role: RoleSchema
 
     class Config:

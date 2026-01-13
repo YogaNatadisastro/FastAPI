@@ -2,7 +2,7 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
-from database.models import users, roles, answers, questions, form, results, form_submited
+from database.models import users, roles, answers, questions, form, results, form_submited, form_info
 from database.config.config import Base
 from alembic import context
 

@@ -34,9 +34,18 @@ class UserSummary(BaseModel):
     class Config:
         orm_mode = True
 
+class FormInfoSummary(BaseModel):
+    id: int
+    patinet_name: str
+    age: int
+
+    class Config:
+        orm_mode = True
+
 class BAIFormResult(BaseModel):
     user: UserSummary
     form_id: int
+    form_info: FormInfoSummary
     total_score: int
     category: str
     answers: List[FormSubmittedItem]

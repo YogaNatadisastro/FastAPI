@@ -24,6 +24,10 @@ class SubmitAnswerItem(BaseModel):
 class SubmitBAIForm(BaseModel):
     answers: List[SubmitAnswerItem]
 
+class SubmitInfoForm(BaseModel):
+    patinet_name: str
+    age: int
+
 class BAIResult(BaseModel):
     total_score: int
     category: str

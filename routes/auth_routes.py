@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 
 from services.auth.auth_service import AuthService
-from schemas.auth import Token, UserCreate, UserOut, TokenData, UserLogin
+from schemas.auth import Token, UserCreate, UserOut, UserLogin
 from database.config.config import SECRET_KEY, ALGORITHM, get_db
 from database.models.users import User
 

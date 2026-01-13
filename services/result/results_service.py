@@ -35,10 +35,11 @@ class ResultBAIService:
             )
         return results
     
+    
     def get_result_all(self, db: Session):
         forms = db.query(Form).all()
 
-        if not forms: return []
+        if not forms: return {}
 
         results = []
         for form in forms:

@@ -3,9 +3,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from database.models.questions import QuestionBAI
 from database.models.answers import Answers
 from database.models.form import Form
+from database.models.form_info import FormInfo
 from database.models.results import Result
 from database.models.form_submited import FormSubmitted
-from schemas.forms import SubmitBAIForm, BAIResult
+from schemas.forms import SubmitBAIForm, BAIResult, SubmitInfoForm
 from fastapi import HTTPException
 
 class FormBAIService:
@@ -23,8 +24,34 @@ class FormBAIService:
             return "Moderate Anxiety"
         else:
             return "Severe Anxiety"
-    
-    def submit_form(self, db: Session, user_id: int, data: SubmitBAIForm):
+        
+    def submit_info(self, db: Session, data: SubmitInfoForm):
+        if not data.patinet_name:
+            raise HTTPException(status_code=400, detail="Patient name is required")
+        
+        if not data.age:
+            raise HTTPException(status_code=400, detail="Age is required")
+        
+        new_info = FormInfo(
+            patinet_name=data.patinet_name,
+            age=data.age
+        )
+
+        try:
+            db.add(new_info)
+            db.commit()
+            db.refresh(new_info)
+        except SQLAlchemyError as e:
+            db.rollback()
+            raise HTTPException(status_code=500, detail=str(e))
+        
+        return new_info
+
+    def submit_form(self, db: Session, form_info_id: int, user_id: int, data: SubmitBAIForm):
+        form_info = db.query(FormInfo).get(form_info_id)
+        if not form_info:
+            return HTTPException(status_code=404, detail="FormInfo not found")
+
         total_score = 0
         answers_map = {
             ans.id: ans for ans in db.query(Answers).all()
@@ -32,7 +59,7 @@ class FormBAIService:
         submitted_rows = []
 
         try:
-            new_form = Form(user_id=user_id)
+            new_form = Form(form_info_id=form_info_id, user_id=user_id)
             db.add(new_form)
             db.flush()
 
@@ -77,3 +104,4 @@ class FormBAIService:
         
         category = self.get_categories(total_score)
         return BAIResult(total_score=total_score, category=category)
+    

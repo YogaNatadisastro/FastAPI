@@ -35,7 +35,7 @@ def create_access_token(
 def decode_token(token: str) -> Dict[str, Any]:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: str = payload.get("sub")
+        user_id: int = payload.get("sub")
         role: str = payload.get("role")
 
         if user_id is None or role is None:

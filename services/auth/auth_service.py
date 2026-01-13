@@ -1,4 +1,4 @@
-from fastapi import HTTPException, status, Depends
+from fastapi import HTTPException, status, Depends, Header
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -10,12 +10,21 @@ from database.config.config import ADMIN_ACCESS_CODE, get_db
 
 class AuthService:
 
-    def get_current_user(token: str = Depends(OAuth2PasswordRequestForm), db: Session = Depends(get_db)):
-        payload = decode_token(token)
+    def get_current_user(authorization: str = Header(...), db: Session = Depends(get_db)):
+        try:
+            scheme, token = authorization.split()
+            if scheme.lower() != "bearer":
+                raise HTTPException(status_code=401, detail="Invalid Auth scheme")
+        except ValueError:
+            raise HTTPException(status_code=401, detail="Invalid Auth header")
+        
+        try:
+            payload = decode_token(token)
+        except Exception:
+            raise HTTPException(status_code=401, detail="Invalid Token")
 
-        user_id = payload.get("user_id")
+        user_id = payload.get("sub")
         role = payload.get("role")
-
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")
         
@@ -24,6 +33,7 @@ class AuthService:
             raise HTTPException(status_code=401, detail="User not found")
         
         return user, role
+    
     
     def require_admin(current=Depends(get_current_user)):
         user, role = current
@@ -73,7 +83,7 @@ class AuthService:
     
     
     def login(self, db: Session, form_data: OAuth2PasswordRequestForm):
-        user = self.get_user_by_email(db, form_data.email)
+        user = self.get_user_by_username(db, form_data.username)
 
         if not user or not verify_password(form_data.password, user.password):
             raise HTTPException(

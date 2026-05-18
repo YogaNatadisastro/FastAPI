@@ -1,107 +1,270 @@
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
-from database.models.questions import QuestionBAI
+from database.models.question import Question
 from database.models.answers import Answers
-from database.models.form import Form
-from database.models.form_info import FormInfo
-from database.models.results import Result
-from database.models.form_submited import FormSubmitted
-from schemas.forms import SubmitBAIForm, BAIResult, SubmitInfoForm
+from database.models.assessment import Assessment
+from database.models.assessment_session import AssessmentSession
+from database.models.assessment_result import AssessmentResult
+from database.models.users import User
 from fastapi import HTTPException
+from datetime import datetime
+from typing import List
+from schemas.forms import AnswerInput
 
 class FormBAIService:
 
-    def get_questions(self, db: Session):
-        questions = db.query(QuestionBAI).all()
+    def _query_questions(self, db: Session, question_type_id: int | None = None):
+        query = db.query(Question)
+        if question_type_id is not None:
+            query = query.filter(Question.question_type_id == question_type_id)
+
+        questions = query.order_by(Question.order_number).all()
+        if not questions:
+            detail = (
+                f"Questions not found for question_type_id={question_type_id}"
+                if question_type_id is not None
+                else "Questions not found"
+            )
+            raise HTTPException(status_code=404, detail=detail)
         return questions
+
+    def get_questions_by_type(self, db: Session, question_type_id: int):
+        return self._query_questions(db=db, question_type_id=question_type_id)
+
+    def get_questions(self, db: Session):
+        return self._query_questions(db=db)
     
-    def get_categories(self, score: int) -> str:
-        if score <= 7:
+
+    def get_gad_category(self, score: int) -> str:
+        if score <= 4:
             return "Minimal Anxiety"
-        elif score <= 15:
+        elif score <= 9:
             return "Mild Anxiety"
-        elif score <= 25: 
+        elif score <= 14: 
             return "Moderate Anxiety"
         else:
             return "Severe Anxiety"
         
-    def submit_info(self, db: Session, data: SubmitInfoForm):
-        if not data.patinet_name:
-            raise HTTPException(status_code=400, detail="Patient name is required")
-        
-        if not data.age:
-            raise HTTPException(status_code=400, detail="Age is required")
-        
-        new_info = FormInfo(
-            patinet_name=data.patinet_name,
-            age=data.age
-        )
 
+    def get_hads_category(self, score: int) -> str:
+        if score <= 7:
+            return "Normal"
+        elif score <= 10:
+            return "Borderline Abnormal"
+        else:
+            return "Abnormal"
+        
+
+    def start_session(self, db: Session, user_id: int) -> AssessmentSession:
         try:
-            db.add(new_info)
+            session = AssessmentSession(
+                user_id=user_id,
+                status="in_progress",
+                started_at=datetime.utcnow()
+            )
+            db.add(session)
             db.commit()
-            db.refresh(new_info)
+            db.refresh(session)
+            return session
         except SQLAlchemyError as e:
             db.rollback()
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=f"Failed to start session: {str(e)}")
         
-        return new_info
 
-    def submit_form(self, db: Session, form_info_id: int, user_id: int, data: SubmitBAIForm):
-        form_info = db.query(FormInfo).get(form_info_id)
-        if not form_info:
-            return HTTPException(status_code=404, detail="FormInfo not found")
-
-        total_score = 0
-        answers_map = {
-            ans.id: ans for ans in db.query(Answers).all()
-        }
-        submitted_rows = []
-
+    def submit_gad7(self, db: Session, session_id: int, answers: List[AnswerInput]) -> Assessment:
         try:
-            new_form = Form(form_info_id=form_info_id, user_id=user_id)
-            db.add(new_form)
+            session = db.get(AssessmentSession, session_id)
+            if not session:
+                raise HTTPException(status_code=404, detail="Session not found")
+            if session.status != "in_progress":
+                raise HTTPException(status_code=400, detail="Session is not active")
+            
+            assessment = Assessment(
+                assessment_session_id=session_id,
+                question_type_id=1,
+                created_at=datetime.utcnow()
+            )
+            db.add(assessment)
             db.flush()
 
-            for item in data.answers:
-                question = db.query(QuestionBAI).filter(QuestionBAI.id == item.question_bai_id).first()
-                if not question:
-                    raise HTTPException(status_code=404, detail=f"Question {item.question_bai_id} not found")
-                
-                answers = answers_map.get(item.answers_id)
-                if not answers:
-                    raise HTTPException(status_code=404,detail=f"Answer {item.answers_id} not found")
-                
-                total_score += answers.score
-
-                submitted_rows.append(FormSubmitted(
-                    form_id=new_form.id,
-                    question_bai_id=item.question_bai_id,
-                    answers_id=item.answers_id
-                ))
+            for answer_input in answers:
+                answer = Answers (
+                    assessment_id=assessment.id,
+                    question_id=answer_input.question_id,
+                    score_value=answer_input.score_value
+                )
+                db.add(answer)
             
-            if submitted_rows:
-                db.add_all(submitted_rows)
-
-            new_result = Result(
-                form_id=new_form.id,
-                user_id=user_id,
-                score_anxiety=total_score
+            total_score = sum(a.score_value for a in answers)
+            result = AssessmentResult(
+                assessment_id=assessment.id,
+                total_score=total_score,
+                interpretation=self.get_gad_category(total_score),
+                sub_score_a=None,
+                sub_score_b=None
             )
-            db.add(new_result)
+            db.add(result)
             db.commit()
-            db.refresh(new_result)
-        
-        except Exception:
-            db.rollback()
+            db.refresh(assessment)
+            return assessment
+        except HTTPException:
             raise
         except SQLAlchemyError as e:
             db.rollback()
-            raise HTTPException(status_code=500, detail=str(e))
-        except Exception as e:
-            db.rollback()
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=f"Failed to submit GAD-7: {str(e)}")
         
-        category = self.get_categories(total_score)
-        return BAIResult(total_score=total_score, category=category)
-    
+
+    def submit_hads(self, db: Session, session_id: int, answers: List[AnswerInput]) -> Assessment:
+        try:
+            session = db.get(AssessmentSession, session_id)
+            if not session:
+                raise HTTPException(status_code=404, detail="Session not found")
+            if session.status != "in_progress":
+                raise HTTPException(status_code=400, detail="Session is not active")
+            
+            assessment = Assessment(
+                assessment_session_id=session_id,
+                question_type_id=2,
+                created_at=datetime.utcnow()
+            )
+            db.add(assessment)
+            db.flush()
+
+            anxiety_score = 0
+            depression_score = 0
+
+            for answer_input in answers:
+                question = db.get(Question, answer_input.question_id)
+                if not question:
+                    raise HTTPException(status_code=404, detail=f"Question id {answer_input.question_id} not found")
+                
+                answer = Answers (
+                    assessment_id=assessment.id,
+                    question_id=answer_input.question_id,
+                    score_value=answer_input.score_value
+                )
+                db.add(answer)
+
+                if question.sub_category == "Anxiety":
+                    anxiety_score += answer_input.score_value
+                elif question.sub_category == "Depression":
+                    depression_score += answer_input.score_value
+            
+            interpretation = (
+                f"Anxiety: {self.get_hads_category(anxiety_score)} |"
+                f"Depression: {self.get_hads_category(depression_score)}"
+            )
+
+            result = AssessmentResult(
+                assessment_id=assessment.id,
+                total_score=anxiety_score + depression_score,
+                interpretation=interpretation,
+                sub_score_a=anxiety_score,
+                sub_score_b=depression_score
+            )
+            db.add(result)
+
+            session.status = "completed"
+            session.completed_at = datetime.utcnow()
+
+            db.commit()
+            db.refresh(assessment)
+            return assessment
+        
+        except HTTPException:
+            raise
+        except SQLAlchemyError as e:
+            db.rollback()
+            raise HTTPException(status_code=500, detail=f"Failed to submit HADS: {str(e)}")
+        
+
+    def get_session_result(self, db: Session, session_id: int):
+        assessments = (
+            db.query(Assessment)
+            .filter(Assessment.assessment_session_id == session_id)
+            .all()
+        )
+        if not assessments:
+            raise HTTPException(status_code=404, detail="No results found for this session")
+        
+        response = {"session_id": session_id, "gad7_result": None, "hads_result": None}
+
+        for assessment in assessments:
+            result = (
+                db.query(AssessmentResult)
+                .filter(AssessmentResult.assessment_id == assessment.id)
+                .first()
+            )
+            if not result:
+                continue
+
+            if assessment.question_type_id == 1:
+                response["gad7_result"] = {
+                    "total_score": result.total_score,
+                    "interpretation": result.interpretation
+                }
+            elif assessment.question_type_id == 2:
+                response["hads_result"] = {
+                    "total_score": result.total_score,
+                    "anxiety_score": result.sub_score_a,
+                    "depression_score": result.sub_score_b,
+                    "interpretation": result.interpretation
+                }
+
+        return response
+
+
+    def get_user_results(self, db: Session, user_id: int):
+        user = db.get(User, user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        sessions = (
+            db.query(AssessmentSession)
+            .filter(AssessmentSession.user_id == user_id)
+            .order_by(AssessmentSession.id.desc())
+            .all()
+        )
+        if not sessions:
+            raise HTTPException(status_code=404, detail="No assessment sessions found for this user")
+
+        results = []
+        for session in sessions:
+            assessments = (
+                db.query(Assessment)
+                .filter(Assessment.assessment_session_id == session.id)
+                .all()
+            )
+            if not assessments:
+                continue
+
+            session_result = {"session_id": session.id, "gad7_result": None, "hads_result": None}
+            for assessment in assessments:
+                result = (
+                    db.query(AssessmentResult)
+                    .filter(AssessmentResult.assessment_id == assessment.id)
+                    .first()
+                )
+                if not result:
+                    continue
+
+                if assessment.question_type_id == 1:
+                    session_result["gad7_result"] = {
+                        "total_score": result.total_score,
+                        "interpretation": result.interpretation
+                    }
+                elif assessment.question_type_id == 2:
+                    session_result["hads_result"] = {
+                        "total_score": result.total_score,
+                        "anxiety_score": result.sub_score_a,
+                        "depression_score": result.sub_score_b,
+                        "interpretation": result.interpretation
+                    }
+
+            if session_result["gad7_result"] is not None or session_result["hads_result"] is not None:
+                results.append(session_result)
+
+        if not results:
+            raise HTTPException(status_code=404, detail="No results found for this user")
+
+        return {"user_id": user_id, "results": results}

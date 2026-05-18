@@ -1,36 +1,50 @@
-from pydantic import BaseModel
-from typing import List
+from pydantic import BaseModel, Field
+from typing import List, Optional
 
-class AnswerSchema(BaseModel):
-    id: int
-    answer_text: str
-    score: int
+# new schema
+# Request Schemas
+class AnswerInput(BaseModel):
+    question_id: int
+    score_value: int = Field(ge=0, le=3)
 
-    class Config:
-        orm_mode = True
+class StartSessionRequest(BaseModel):
+    user_id: int
 
-class QuestionSchema(BaseModel):
-    id: int
-    question: str
-    answers: List[AnswerSchema]
+class GAD7SubmitRequest(BaseModel):
+    session_id: int
+    answers: List[AnswerInput] = Field(min_length=7, max_length=7)
 
-    class Config:
-        orm_mode = True
+class HADSSubmitRequest(BaseModel):
+    session_id: int
+    answers: List[AnswerInput] = Field(min_length=14, max_length=14)
 
-class SubmitAnswerItem(BaseModel):
-    question_bai_id: int
-    answers_id: int
 
-class SubmitBAIForm(BaseModel):
-    answers: List[SubmitAnswerItem]
+# Response Schemas
+class StartSessionResponse(BaseModel):
+    session_id: int
 
-class SubmitInfoForm(BaseModel):
-    patinet_name: str
-    age: int
+class AssessmentResponse(BaseModel):
+    assessment_id: int
+    session_id: int
+    message: str
 
-class BAIResult(BaseModel):
+class GAD7Result(BaseModel):
     total_score: int
-    category: str
+    interpretation: str
 
-    class Config:
-        orm_mode = True
+class HADSResult(BaseModel):
+    total_score: int
+    anxiety_score: int
+    depression_score: int
+    interpretation: str
+
+class SessionResultResponse(BaseModel):
+    session_id: int
+    gad7_result: Optional[GAD7Result] = None
+    hads_result: Optional[HADSResult] = None
+
+class UserSessionResultsResponse(BaseModel):
+    user_id: int
+    results: List[SessionResultResponse]
+
+

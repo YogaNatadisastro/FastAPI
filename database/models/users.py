@@ -1,27 +1,25 @@
-from sqlalchemy import Column, Integer, String, DateTime, func, ForeignKey
-from sqlalchemy.orm import relationship
-from database.models.roles import Role
-from database.models.form import Form
-from database.models.results import Result
-from database.config.config import Base
+# Refactor User model using SQLModel
+from sqlmodel import Field, SQLModel, Relationship
+from typing import List, Optional, TYPE_CHECKING
+from datetime import datetime
 
-class User(Base):
+if TYPE_CHECKING:
+    from database.models.roles import Role
+    from database.models.assessment_session import AssessmentSession
+
+class User(SQLModel, table=True):
     __tablename__ = "users"
 
-    id = Column(Integer, primary_key=True, index=True)
-    username = Column(String(50), nullable=False)
-    email = Column(String(50), nullable=False, unique=True, index=True)
-    password = Column(String(255), nullable=False)
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(index=True, nullable=False)
+    email: str = Field(index=True, unique=True, nullable=False)
+    password: str = Field(nullable=False)
+    role_id: int = Field(foreign_key="roles.id")
 
-    role_id = Column(
-        Integer,
-        ForeignKey("roles.id"),
-        nullable=False
-    )
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    role: "Role" = Relationship(back_populates="users")
+    assessment_sessions: List["AssessmentSession"] = Relationship(back_populates="user")
+
     
-    role = relationship("Role", back_populates="users")
-    forms = relationship("Form", back_populates="users")
-    results = relationship("Result", back_populates="users")

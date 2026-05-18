@@ -1,10 +1,10 @@
 from logging.config import fileConfig
-
-from sqlalchemy import engine_from_config
+from sqlalchemy import create_engine
 from sqlalchemy import pool
-from database.models import users, roles, answers, questions, form, results, form_submited, form_info
-from database.config.config import Base
+from database.config.base import Base
+from database.config.config import settings
 from alembic import context
+import sqlmodel
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -38,12 +38,11 @@ def run_migrations_offline():
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = settings.database_url
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
-        dialect_opts={"paramstyle": "named"},
     )
 
     with context.begin_transaction():
@@ -57,9 +56,8 @@ def run_migrations_online():
     and associate a connection with the context.
 
     """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_engine(
+        settings.database_url,
         poolclass=pool.NullPool,
     )
 

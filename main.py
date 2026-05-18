@@ -1,11 +1,10 @@
-from fastapi import FastAPI, Depends
-from sqlalchemy.orm import Session
-from database.config.config import SessionLocal
-from database.config.config import get_db
+from fastapi import FastAPI
 from routes.auth_routes import router as auth_routes
-from routes.form_routes import router as form_routes
+from routes.assessment_routes import router as assessment_routes
+from routes.question_routes import router as question_routes
 
 app = FastAPI()
 
 app.include_router(auth_routes, prefix="/auth", tags=["auth"])
-app.include_router(form_routes, prefix="/forms", tags=["forms"])
+app.include_router(assessment_routes)
+app.include_router(question_routes, prefix="/bai", tags=["bai"])

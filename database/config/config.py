@@ -1,35 +1,31 @@
-import os
-from datetime import timedelta
-from dotenv import load_dotenv
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
-from pydantic_settings import BaseSettings
+from pathlib import Path
 
-load_dotenv()
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-SECRET_KEY = os.getenv("SECRET_KEY", "your_default_secret_key")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
-ADMIN_ACCESS_CODE = os.getenv("ADMIN_ACCESS_CODE")
-DATABASE_URL = "mysql+pymysql://app:@localhost:3306/baiDb"
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-engine = create_engine(
-    DATABASE_URL,
-    echo=True
-)
+class Settings(BaseSettings):
+    DB_USER: str = "app"
+    DB_PASSWORD: str = "app(25)!!"
+    DB_HOST: str = "localhost"
+    DB_PORT: int = 3307
+    DB_NAME: str = "bai_db"
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+    SECRET_KEY: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    ADMIN_ACCESS_CODE: str
+    ALGORITHM: str = "HS256"
 
-# class Settings(BaseSettings):
-#     ADMIN_ACCESS_CODE: str
+    model_config = SettingsConfigDict(
+        env_file=str(_PROJECT_ROOT / ".env"),
+        extra="ignore"
+    )
 
-#     class Config:
-#         env_file = ".env"
+    @property
+    def database_url(self):
+        return (
+            f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}"
+            f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        )
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+settings = Settings()

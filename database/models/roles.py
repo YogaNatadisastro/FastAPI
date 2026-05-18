@@ -1,15 +1,13 @@
-from sqlalchemy import Column, Integer, String, DateTime, func
-from sqlalchemy.orm import relationship
-from database.config.config import Base
+from sqlmodel import SQLModel, Field, Relationship
+from typing import List, Optional, TYPE_CHECKING
 
-class Role(Base):
+if TYPE_CHECKING:
+    from database.models.users import User
+
+class Role(SQLModel, table=True):
     __tablename__ = "roles"
 
-    id = Column(Integer, primary_key=True, index=True)
-    role_name = Column(String(50), nullable=False)
+    id: int | None = Field(default=None, primary_key=True)
+    role_name: str = Field(index=True, nullable=False)
 
-    users = relationship(
-        "User",
-        back_populates="role",
-        cascade="all, delete-orphan"
-    )
+    users: list["User"] = Relationship(back_populates="role")

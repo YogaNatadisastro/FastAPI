@@ -6,11 +6,12 @@ from core.security import verify_password, create_access_token, hash_password, d
 from schemas.auth import Token, UserCreate, UserOut, TokenData
 from database.models.users import User
 from database.models.roles import Role
-from database.config.config import ADMIN_ACCESS_CODE, get_db
+from database.config.config import settings
+from database.config.db import get_session
 
 class AuthService:
 
-    def get_current_user(authorization: str = Header(...), db: Session = Depends(get_db)):
+    def get_current_user(authorization: str = Header(...), db: Session = Depends(get_session)):
         try:
             scheme, token = authorization.split()
             if scheme.lower() != "bearer":
@@ -61,8 +62,8 @@ class AuthService:
         if self.get_user_by_email(db, data.email):
             raise HTTPException(status_code=400, detail="Email already registered")
         
-        if data.admin_code and data.admin_code == ADMIN_ACCESS_CODE:
-            role = db.query(Role).filter(Role.role_name == "admin").first()
+        if data.admin_code and data.admin_code == settings.ADMIN_ACCESS_CODE:
+            role = db.query(Role).filter(Role.role_name == "psychiatrist").first()
         else:
             role = db.query(Role).filter(Role.role_name == "patient").first()
 

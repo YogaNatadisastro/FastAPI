@@ -17,7 +17,7 @@ form_service = FormBAIService()
 
 @router.post("/start", response_model=StartSessionResponse)
 def start_assessment(request: StartSessionRequest, db: Session = Depends(get_db)):
-    session = form_service.start_session(db=db, user_id=request.user_id)
+    session = form_service.start_session(db=db, user_id=request.user_id, patient_data=request.patient)
     return StartSessionResponse(session_id=session.id)
 
 @router.post("/submit/gad7", response_model=AssessmentResponse)

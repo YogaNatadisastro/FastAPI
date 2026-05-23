@@ -1,51 +1,13 @@
-from fastapi import HTTPException, status, Depends, Header
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from core.security import verify_password, create_access_token, hash_password, decode_token
-from schemas.auth import Token, UserCreate, UserOut, TokenData
+from core.security import verify_password, create_access_token, hash_password
+from schemas.auth import UserCreate, UserLogin
 from database.models.users import User
 from database.models.roles import Role
 from database.config.config import settings
-from database.config.db import get_session
 
 class AuthService:
-
-    def get_current_user(authorization: str = Header(...), db: Session = Depends(get_session)):
-        try:
-            scheme, token = authorization.split()
-            if scheme.lower() != "bearer":
-                raise HTTPException(status_code=401, detail="Invalid Auth scheme")
-        except ValueError:
-            raise HTTPException(status_code=401, detail="Invalid Auth header")
-        
-        try:
-            payload = decode_token(token)
-        except Exception:
-            raise HTTPException(status_code=401, detail="Invalid Token")
-
-        user_id = payload.get("sub")
-        role = payload.get("role")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-        
-        return user, role
-    
-    
-    def require_admin(current=Depends(get_current_user)):
-        user, role = current
-
-        if role != "admin":
-            raise HTTPException(
-                status_code=403,
-                detail="Admin access required"
-            )
-        return user
-
 
     def get_user_by_username(self, db: Session, username: str):
         return db.query(User).filter(User.username == username).first()
@@ -83,7 +45,7 @@ class AuthService:
         return new_user
     
     
-    def login(self, db: Session, form_data: OAuth2PasswordRequestForm):
+    def login(self, db: Session, form_data: UserLogin):
         user = self.get_user_by_username(db, form_data.username)
 
         if not user or not verify_password(form_data.password, user.password):

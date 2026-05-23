@@ -1,14 +1,21 @@
+from datetime import date
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
 # new schema
 # Request Schemas
+class PatientInfoInput(BaseModel):
+    name: str
+    birth_date: date
+    gender: str 
+
 class AnswerInput(BaseModel):
     question_id: int
     score_value: int = Field(ge=0, le=3)
 
 class StartSessionRequest(BaseModel):
     user_id: int
+    patient: PatientInfoInput
 
 class GAD7SubmitRequest(BaseModel):
     session_id: int
@@ -46,5 +53,3 @@ class SessionResultResponse(BaseModel):
 class UserSessionResultsResponse(BaseModel):
     user_id: int
     results: List[SessionResultResponse]
-
-

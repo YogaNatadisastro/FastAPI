@@ -10,9 +10,6 @@ class Token(BaseModel):
     access_token: str
     token_type: str
 
-class TokenData(BaseModel):
-    user_id: Optional[int] = None
-
 class UserCreate(BaseModel):
     username: str
     email: EmailStr
@@ -28,11 +25,3 @@ class UserOut(BaseModel):
     username: str
     email: EmailStr
     role: RoleSchema
-
-class UserInfo(BaseModel):
-    user: UserOut
-    token: Token
-    role: RoleSchema
-
-    class Config:
-        orm_mode = True

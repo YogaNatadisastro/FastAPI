@@ -7,6 +7,7 @@ from datetime import datetime
 if TYPE_CHECKING:
     from database.models.users import User
     from database.models.assessment import Assessment
+    from database.models.patient_info import PatientInfo
 
 class AssessmentSession(SQLModel, table=True):
     __tablename__ = "assessment_sessions"
@@ -19,4 +20,8 @@ class AssessmentSession(SQLModel, table=True):
 
     user: "User" = Relationship(back_populates="assessment_sessions")
     assessments: List["Assessment"] = Relationship(back_populates="assessment_session")
+    patient_info: Optional["PatientInfo"] = Relationship(
+        back_populates="assessment_session", 
+        sa_relationship_kwargs={"uselist": False}
+    )
 

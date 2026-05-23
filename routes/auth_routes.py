@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends
-from fastapi.security import OAuth2PasswordBearer
 from sqlmodel import Session
 from database.config.db import get_session
 from services.auth.auth_service import AuthService
@@ -7,7 +6,6 @@ from schemas.auth import Token, UserCreate, UserOut, UserLogin
 
 
 router = APIRouter()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 auth_service = AuthService()
 
 #Register

@@ -6,10 +6,11 @@ from database.models.assessment import Assessment
 from database.models.assessment_session import AssessmentSession
 from database.models.assessment_result import AssessmentResult
 from database.models.users import User
+from database.models.patient_info import PatientInfo as PatientInfoModel
 from fastapi import HTTPException
-from datetime import datetime
+from datetime import date, datetime
 from typing import List
-from schemas.forms import AnswerInput
+from schemas.forms import AnswerInput, PatientInfoInput
 
 class FormBAIService:
 
@@ -55,17 +56,40 @@ class FormBAIService:
             return "Abnormal"
         
 
-    def start_session(self, db: Session, user_id: int) -> AssessmentSession:
+    def start_session(
+        self, db: Session, user_id: int, patient_data: PatientInfoInput
+    ) -> AssessmentSession:
         try:
+            user = db.get(User, user_id)
+            if not user:
+                raise HTTPException(status_code=404, detail="User not found")
+
+            birth_date = patient_data.birth_date
+            if isinstance(birth_date, str):
+                birth_date = date.fromisoformat(birth_date)
+
+            now = datetime.utcnow()
             session = AssessmentSession(
                 user_id=user_id,
                 status="in_progress",
-                started_at=datetime.utcnow()
+                started_at=now,
             )
             db.add(session)
+            db.flush()
+
+            patient_info = PatientInfoModel(
+                assessment_session_id=session.id,
+                name=patient_data.name,
+                birth_date=birth_date,
+                gender=patient_data.gender,
+                created_at=now,
+            )
+            db.add(patient_info)
             db.commit()
             db.refresh(session)
             return session
+        except HTTPException:
+            raise
         except SQLAlchemyError as e:
             db.rollback()
             raise HTTPException(status_code=500, detail=f"Failed to start session: {str(e)}")

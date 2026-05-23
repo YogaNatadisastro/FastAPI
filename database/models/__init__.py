@@ -6,4 +6,5 @@ from .assessment import Assessment
 from .assessment_session import AssessmentSession
 from .assessment_result import AssessmentResult
 from .answers import Answers
+from .patient_info import PatientInfo
 

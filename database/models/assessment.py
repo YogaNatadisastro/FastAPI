@@ -1,15 +1,16 @@
 from datetime import datetime
-from sqlmodel import SQLModel, Field, Relationship
-from typing import List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
-    from database.models.assessment_session import AssessmentSession
-    from database.models.question_type import QuestionType
     from database.models.answers import Answers
     from database.models.assessment_result import AssessmentResult
+    from database.models.assessment_session import AssessmentSession
+    from database.models.question_type import QuestionType
 
 class Assessment(SQLModel, table=True):
-    __tablename__ = "assessments"
+    __tablename__: str = "assessments"
 
     id: int | None = Field(default=None, primary_key=True)
     assessment_session_id: int = Field(foreign_key="assessment_sessions.id")

@@ -1,25 +1,31 @@
-from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError
-from database.models.question import Question
-from database.models.answers import Answers
-from database.models.assessment import Assessment
-from database.models.assessment_session import AssessmentSession
-from database.models.assessment_result import AssessmentResult
-from database.models.users import User
-from database.models.patient_info import PatientInfo as PatientInfoModel
-from fastapi import HTTPException
 from datetime import date, datetime
 from typing import List
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from database.models.answers import Answers
+from database.models.assessment import Assessment
+from database.models.assessment_result import AssessmentResult
+from database.models.assessment_session import AssessmentSession
+from database.models.patient_info import PatientInfo as PatientInfoModel
+from database.models.question import Question
+from database.models.users import User
 from schemas.forms import AnswerInput, PatientInfoInput
+
 
 class FormBAIService:
 
     def _query_questions(self, db: Session, question_type_id: int | None = None):
-        query = db.query(Question)
+        stmt = select(Question)
         if question_type_id is not None:
-            query = query.filter(Question.question_type_id == question_type_id)
-
-        questions = query.order_by(Question.order_number).all()
+            stmt = stmt.where(Question.question_type_id == question_type_id) # type: ignore
+        
+        stmt = stmt.order_by(Question.order_number) # type: ignore
+        questions = list(db.execute(stmt).scalars().all())
+        
         if not questions:
             detail = (
                 f"Questions not found for question_type_id={question_type_id}"
@@ -76,12 +82,16 @@ class FormBAIService:
             )
             db.add(session)
             db.flush()
+            
+            if session.id is None: 
+                raise HTTPException(status_code=500, detail="Failed to allocate session Id")
 
             patient_info = PatientInfoModel(
                 assessment_session_id=session.id,
                 name=patient_data.name,
                 birth_date=birth_date,
                 gender=patient_data.gender,
+                contact=patient_data.contact,
                 created_at=now,
             )
             db.add(patient_info)
@@ -110,6 +120,9 @@ class FormBAIService:
             )
             db.add(assessment)
             db.flush()
+            
+            if assessment.id is None:
+                raise HTTPException(status_code=500, detail="Failed to allocate assessment Id")
 
             for answer_input in answers:
                 answer = Answers (
@@ -153,6 +166,9 @@ class FormBAIService:
             )
             db.add(assessment)
             db.flush()
+            
+            if assessment.id is None:
+                raise HTTPException(status_code=500, detail="Failed to allocate assessment Id")
 
             anxiety_score = 0
             depression_score = 0
@@ -203,22 +219,20 @@ class FormBAIService:
         
 
     def get_session_result(self, db: Session, session_id: int):
-        assessments = (
-            db.query(Assessment)
-            .filter(Assessment.assessment_session_id == session_id)
-            .all()
-        )
+        assessments = db.execute (
+            select(Assessment).where(Assessment.assessment_session_id == session_id) # type: ignore
+        ).scalars().all()
+        
         if not assessments:
             raise HTTPException(status_code=404, detail="No results found for this session")
         
         response = {"session_id": session_id, "gad7_result": None, "hads_result": None}
 
         for assessment in assessments:
-            result = (
-                db.query(AssessmentResult)
-                .filter(AssessmentResult.assessment_id == assessment.id)
-                .first()
-            )
+            result = db.execute(
+                select(AssessmentResult).where(AssessmentResult.assessment_id == assessment.id) # type: ignore
+            ).scalars().first()
+            
             if not result:
                 continue
 
@@ -243,32 +257,29 @@ class FormBAIService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        sessions = (
-            db.query(AssessmentSession)
-            .filter(AssessmentSession.user_id == user_id)
-            .order_by(AssessmentSession.id.desc())
-            .all()
-        )
+        sessions = db.execute(
+            select(AssessmentSession)
+            .where(AssessmentSession.user_id == user_id) # type: ignore
+            .order_by(desc(AssessmentSession.id)) # type: ignore
+        ).scalars().all()
+        
         if not sessions:
             raise HTTPException(status_code=404, detail="No assessment sessions found for this user")
 
         results = []
         for session in sessions:
-            assessments = (
-                db.query(Assessment)
-                .filter(Assessment.assessment_session_id == session.id)
-                .all()
-            )
+            assessments = db.execute(
+                select(Assessment)
+                .where(Assessment.assessment_session_id == session.id) # type: ignore
+            ).scalars().all()
             if not assessments:
                 continue
 
             session_result = {"session_id": session.id, "gad7_result": None, "hads_result": None}
             for assessment in assessments:
-                result = (
-                    db.query(AssessmentResult)
-                    .filter(AssessmentResult.assessment_id == assessment.id)
-                    .first()
-                )
+                result = db.execute(
+                    select(AssessmentResult).where(AssessmentResult.assessment_id == assessment.id) # type: ignore
+                ).scalars().first()
                 if not result:
                     continue
 

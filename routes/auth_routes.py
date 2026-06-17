@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
-from database.config.db import get_session
-from services.auth.auth_service import AuthService
-from schemas.auth import Token, UserCreate, UserOut, UserLogin
 
+from database.config.db import get_session
+from schemas.auth import Token, UserCreate, UserLogin, UserOut
+from services.auth.auth_service import AuthService
 
 router = APIRouter()
 auth_service = AuthService()

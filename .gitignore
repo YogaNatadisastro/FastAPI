@@ -53,7 +53,9 @@ pip-wheel-metadata/
 *.db
 
 # IDE/editor and OS files
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 .DS_Store
 Thumbs.db

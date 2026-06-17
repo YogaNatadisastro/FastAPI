@@ -1,12 +1,13 @@
-from sqlmodel import SQLModel, Field, Relationship
 from typing import TYPE_CHECKING, List
 
+from sqlmodel import Field, Relationship, SQLModel
+
 if TYPE_CHECKING:
-    from database.models.question import Question
     from database.models.assessment import Assessment
+    from database.models.question import Question
 
 class QuestionType(SQLModel, table=True):
-    __tablename__ = "question_type"
+    __tablename__: str = "question_type"
 
     id: int | None = Field(default=None, primary_key=True)
     question_name: str = Field(index=True, nullable=False)

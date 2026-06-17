@@ -1,16 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
 from database.config.db import get_db
+from schemas.forms import (AssessmentResponse, GAD7SubmitRequest,
+                           HADSSubmitRequest, SessionResultResponse,
+                           StartSessionRequest, StartSessionResponse,
+                           UserSessionResultsResponse)
 from services.forms.form_service import FormBAIService
-from schemas.forms import (
-    GAD7SubmitRequest,
-    HADSSubmitRequest,
-    StartSessionRequest,
-    StartSessionResponse,
-    AssessmentResponse,
-    SessionResultResponse,
-    UserSessionResultsResponse
-)
 
 router = APIRouter(prefix="/assessment", tags=["Assessment"])
 form_service = FormBAIService()
@@ -18,6 +14,12 @@ form_service = FormBAIService()
 @router.post("/start", response_model=StartSessionResponse)
 def start_assessment(request: StartSessionRequest, db: Session = Depends(get_db)):
     session = form_service.start_session(db=db, user_id=request.user_id, patient_data=request.patient)
+    
+    if session.id is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to start assessment session"
+        )
     return StartSessionResponse(session_id=session.id)
 
 @router.post("/submit/gad7", response_model=AssessmentResponse)
@@ -27,6 +29,8 @@ def submit_gad7(request: GAD7SubmitRequest, db: Session = Depends(get_db)):
         session_id=request.session_id,
         answers=request.answers
     )
+    assert assessment.id is not None, "Assessment cannot be None after submission"
+    
     return AssessmentResponse(
         assessment_id=assessment.id,
         session_id=request.session_id,
@@ -40,6 +44,8 @@ def submit_hads(request: HADSSubmitRequest, db: Session = Depends(get_db)):
         session_id=request.session_id,
         answers=request.answers
     )
+    assert assessment.id is not None, "Assessment cannot be None after submission"
+
     return AssessmentResponse(
         assessment_id=assessment.id,
         session_id=request.session_id,

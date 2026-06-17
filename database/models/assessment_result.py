@@ -1,12 +1,13 @@
 from datetime import datetime
-from sqlmodel import SQLModel, Field, Relationship
-from typing import List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from database.models.assessment import Assessment
 
 class AssessmentResult(SQLModel, table=True):
-    __tablename__ = "assessment_results"
+    __tablename__: str = "assessment_results"
 
     id: int | None = Field(default=None, primary_key=True)
     assessment_id: int = Field(foreign_key="assessments.id")

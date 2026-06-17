@@ -11,6 +11,7 @@ def get_db() -> Generator[Session, None, None]:
     with Session(engine) as session:
         yield session
 
-def get_session():
+
+def get_session() -> Generator[Session, None, None]:
     with Session(engine) as session:
         yield session

@@ -1,10 +1,11 @@
 from logging.config import fileConfig
-from sqlalchemy import create_engine
-from sqlalchemy import pool
+
+from sqlalchemy import create_engine, pool
+from sqlmodel import sql
+
+from alembic import context
 from database.config.base import Base
 from database.config.config import settings
-from alembic import context
-import sqlmodel
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -12,7 +13,8 @@ config = context.config
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
-fileConfig(config.config_file_name)
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
 
 # add your model's MetaData object here
 # for 'autogenerate' support

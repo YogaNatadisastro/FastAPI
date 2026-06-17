@@ -1,6 +1,8 @@
 from datetime import date
-from pydantic import BaseModel, Field
 from typing import List, Optional
+
+from pydantic import BaseModel, Field
+
 
 # new schema
 # Request Schemas
@@ -8,6 +10,7 @@ class PatientInfoInput(BaseModel):
     name: str
     birth_date: date
     gender: str 
+    contact: str
 
 class AnswerInput(BaseModel):
     question_id: int

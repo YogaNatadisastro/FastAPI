@@ -5,7 +5,6 @@ class RoleInfo(BaseModel):
     id: int
     role_name: str
 
-
 class PsychologistPatientCount(BaseModel):
     user_id: int
     username: str

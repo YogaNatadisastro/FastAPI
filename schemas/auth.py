@@ -1,14 +1,11 @@
-from pydantic import BaseModel, EmailStr
 from typing import Optional
+
+from pydantic import BaseModel, EmailStr
 
 
 class RoleSchema(BaseModel):
     id: int
     role_name: str
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str
 
 class UserCreate(BaseModel):
     username: str
@@ -23,5 +20,10 @@ class UserLogin(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str
-    email: EmailStr
     role: RoleSchema
+    
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserOut
+    

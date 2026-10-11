@@ -41,7 +41,7 @@ class AuthService:
         db.commit()
         db.refresh(new_user)
         return new_user
-    
+        
     
     def login(self, db: Session, form_data: UserLogin):
         user = self.get_user_by_username(db, form_data.username)
@@ -66,5 +66,6 @@ class AuthService:
 
         return {
             "access_token": token,
-            "token_type": "bearer"
+            "token_type": "bearer",
+            "user": user
         }

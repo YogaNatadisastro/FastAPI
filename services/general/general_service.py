@@ -58,7 +58,7 @@ class GeneralService:
                 username=str(row.username),
                 email=str(row.email),
                 role=RoleInfo(id=int(row.role_id), role_name=str(row.role_name)),
-                total_patients=int(row.total_patients) or 0,
+                total_patients=int(row.total_patients or 0),
             )
             for row in rows
         ]

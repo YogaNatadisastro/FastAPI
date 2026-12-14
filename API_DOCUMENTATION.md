@@ -12,27 +12,30 @@ http://localhost:8000
 
 ## 🔐 Authentication
 
-Token JWT diperoleh dari endpoint `/auth/login` dan harus disertakan di header `Authorization` untuk endpoint yang membutuhkan autentikasi.
+Token JWT diperoleh dari endpoint `/auth/login`.
 
 ```
 Authorization: Bearer <access_token>
 ```
 
+> **Catatan Status Implementasi:** Saat ini autentikasi JWT Bearer **belum diterapkan/di-enforce** pada route `/assessment/*`, `/bai/*`, maupun `/general/*` (belum ada middleware atau dependency `get_current_user` yang memeriksa header `Authorization`). Endpoint-endpoint tersebut masih dapat diakses langsung tanpa token.
+
 ---
 
 ## 📌 Daftar Endpoint
 
-| No | Tag           | Method | Endpoint                              | Deskripsi                          |
-|----|---------------|--------|---------------------------------------|------------------------------------|
-| 1  | Auth          | POST   | `/auth/register`                      | Registrasi user baru               |
-| 2  | Auth          | POST   | `/auth/login`                         | Login user & dapatkan token JWT    |
-| 3  | Assessment    | POST   | `/assessment/start`                   | Mulai sesi assessment baru         |
-| 4  | Assessment    | POST   | `/assessment/submit/gad7`             | Submit jawaban form GAD-7          |
-| 5  | Assessment    | POST   | `/assessment/submit/hads`             | Submit jawaban form HADS           |
-| 6  | Assessment    | GET    | `/assessment/result/{session_id}`     | Ambil hasil berdasarkan session    |
-| 7  | Assessment    | GET    | `/assessment/result/user/{user_id}`   | Ambil semua hasil berdasarkan user |
-| 8  | BAI / BAI     | GET    | `/bai/questions`                      | Ambil semua pertanyaan BAI         |
-| 9  | Questions     | GET    | `/bai/questions?question_type_id=`    | Ambil pertanyaan berdasarkan tipe  |
+| No | Tag        | Method | Endpoint                                   | Deskripsi                                   |
+|----|------------|--------|--------------------------------------------|---------------------------------------------|
+| 1  | auth       | POST   | `/auth/register`                           | Registrasi user baru                        |
+| 2  | auth       | POST   | `/auth/login`                              | Login user & dapatkan token JWT             |
+| 3  | Assessment | POST   | `/assessment/start`                        | Mulai sesi assessment baru                  |
+| 4  | Assessment | POST   | `/assessment/submit/gad7`                  | Submit jawaban form GAD-7                   |
+| 5  | Assessment | POST   | `/assessment/submit/hads`                  | Submit jawaban form HADS                    |
+| 6  | Assessment | GET    | `/assessment/result/{session_id}`          | Ambil hasil berdasarkan session             |
+| 7  | Assessment | GET    | `/assessment/result/user/{user_id}`        | Ambil semua hasil berdasarkan user          |
+| 8  | Questions  | GET    | `/bai/questions`                           | Ambil semua pertanyaan (GAD-7 & HADS)       |
+| 9  | Questions  | GET    | `/bai/questions?question_type_id={id}`     | Ambil pertanyaan berdasarkan tipe           |
+| 10 | general    | GET    | `/general/psychologists/patient-counts`    | Ambil jumlah pasien per psikolog/psikiater  |
 
 ---
 
@@ -50,11 +53,11 @@ Authorization: Bearer <access_token>
   "username": "johndoe",
   "email": "johndoe@example.com",
   "password": "secret123",
-  "admin_code": "BAI-ADMIN-25"
+  "admin_code": "<ADMIN_ACCESS_CODE>"
 }
 ```
 
-> **Catatan:** Field `admin_code` bersifat opsional. Jika diisi dengan kode admin yang valid (`BAI-ADMIN-25`), user akan didaftarkan sebagai admin.
+> **Catatan:** Field `admin_code` bersifat opsional. Jika diisi dengan `ADMIN_ACCESS_CODE` yang valid, user akan didaftarkan dengan role `psychiatrist`. Jika kosong atau tidak cocok, user didaftarkan dengan role `patient`.
 
 #### Response — `200 OK`
 
@@ -62,10 +65,9 @@ Authorization: Bearer <access_token>
 {
   "id": 1,
   "username": "johndoe",
-  "email": "johndoe@example.com",
   "role": {
     "id": 1,
-    "role_name": "admin"
+    "role_name": "psychiatrist"
   }
 }
 ```
@@ -74,7 +76,15 @@ Authorization: Bearer <access_token>
 
 ```json
 {
-  "detail": "Username or email already registered"
+  "detail": "Username already registered"
+}
+```
+
+atau:
+
+```json
+{
+  "detail": "Email already registered"
 }
 ```
 
@@ -99,7 +109,15 @@ Authorization: Bearer <access_token>
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "token_type": "bearer"
+  "token_type": "bearer",
+  "user": {
+    "id": 1,
+    "username": "johndoe",
+    "role": {
+      "id": 1,
+      "role_name": "psychiatrist"
+    }
+  }
 }
 ```
 
@@ -124,7 +142,13 @@ Authorization: Bearer <access_token>
 
 ```json
 {
-  "user_id": 1
+  "user_id": 1,
+  "patient": {
+    "name": "Budi Santoso",
+    "birth_date": "1995-06-15",
+    "gender": "male",
+    "contact": "081234567890"
+  }
 }
 ```
 
@@ -133,6 +157,14 @@ Authorization: Bearer <access_token>
 ```json
 {
   "session_id": 42
+}
+```
+
+#### Response — `404 Not Found` (user tidak ditemukan)
+
+```json
+{
+  "detail": "User not found"
 }
 ```
 
@@ -400,12 +432,12 @@ Authorization: Bearer <access_token>
 
 ## 📝 Questions
 
-### 8. Get All Questions (BAI / Semua Tipe)
+### 8. Get All Questions (Semua Tipe)
 
 **Method:** `GET`
 **URL:** `http://localhost:8000/bai/questions`
 
-> Endpoint ini tersedia di dua router: `/bai/questions` (form_routes) dan `/bai/questions` (question_routes via prefix `/bai`).
+> Endpoint ini didefinisikan di `routes/question_routes.py` dengan prefix `/bai/questions` dan mengembalikan seluruh pertanyaan yang diurutkan berdasarkan `order_number`.
 
 #### Response — `200 OK`
 
@@ -413,17 +445,17 @@ Authorization: Bearer <access_token>
 [
   {
     "id": 1,
-    "question_text": "Feeling nervous, anxious, or on edge",
+    "question": "Feeling nervous, anxious, or on edge",
+    "sub_category": "Anxiety",
     "order_number": 1,
-    "question_type_id": 1,
-    "sub_category": null
+    "question_type_id": 1
   },
   {
     "id": 8,
-    "question_text": "I feel tense or 'wound up'",
+    "question": "I feel tense or wound up:",
+    "sub_category": "Anxiety",
     "order_number": 1,
-    "question_type_id": 2,
-    "sub_category": "Anxiety"
+    "question_type_id": 2
   }
 ]
 ```
@@ -455,13 +487,13 @@ Authorization: Bearer <access_token>
 
 ```json
 [
-  { "id": 1, "question_text": "Feeling nervous, anxious, or on edge",          "order_number": 1, "question_type_id": 1, "sub_category": null },
-  { "id": 2, "question_text": "Not being able to stop or control worrying",     "order_number": 2, "question_type_id": 1, "sub_category": null },
-  { "id": 3, "question_text": "Worrying too much about different things",       "order_number": 3, "question_type_id": 1, "sub_category": null },
-  { "id": 4, "question_text": "Trouble relaxing",                               "order_number": 4, "question_type_id": 1, "sub_category": null },
-  { "id": 5, "question_text": "Being so restless that it's hard to sit still", "order_number": 5, "question_type_id": 1, "sub_category": null },
-  { "id": 6, "question_text": "Becoming easily annoyed or irritable",          "order_number": 6, "question_type_id": 1, "sub_category": null },
-  { "id": 7, "question_text": "Feeling afraid as if something awful might happen", "order_number": 7, "question_type_id": 1, "sub_category": null }
+  { "id": 1, "question": "Feeling nervous, anxious, or on edge",             "sub_category": "Anxiety", "order_number": 1, "question_type_id": 1 },
+  { "id": 2, "question": "Not being able to stop or control worrying",       "sub_category": "Anxiety", "order_number": 2, "question_type_id": 1 },
+  { "id": 3, "question": "Worrying too much about different things",         "sub_category": "Anxiety", "order_number": 3, "question_type_id": 1 },
+  { "id": 4, "question": "Trouble relaxing",                                 "sub_category": "Anxiety", "order_number": 4, "question_type_id": 1 },
+  { "id": 5, "question": "Being so restless that it is hard to sit still",   "sub_category": "Anxiety", "order_number": 5, "question_type_id": 1 },
+  { "id": 6, "question": "Becoming easily annoyed or irritable",             "sub_category": "Anxiety", "order_number": 6, "question_type_id": 1 },
+  { "id": 7, "question": "Feeling afraid as if something awful might happen","sub_category": "Anxiety", "order_number": 7, "question_type_id": 1 }
 ]
 ```
 
@@ -486,6 +518,34 @@ Authorization: Bearer <access_token>
     }
   ]
 }
+```
+
+---
+
+## 👥 General
+
+### 10. Get Psychologist Patient Counts
+
+**Method:** `GET`
+**URL:** `http://localhost:8000/general/psychologists/patient-counts`
+
+> Mengambil daftar user dengan role `psychiatrist` beserta total `patient_info` pada sesi yang terhubung ke `user_id` masing-masing, diurutkan dari jumlah pasien terbanyak.
+
+#### Response — `200 OK`
+
+```json
+[
+  {
+    "user_id": 2,
+    "username": "psikolog",
+    "email": "psikolog@example.com",
+    "role": {
+      "id": 1,
+      "role_name": "psychiatrist"
+    },
+    "total_patients": 2
+  }
+]
 ```
 
 ---
